@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="운전개황">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>운전개황보고 관리</title>
+<style>
+:root{
+  --ink:#1d232b; --muted:#5f6b78; --line:#d5dbe1; --bg:#f3f5f7; --panel:#fff;
+  --accent:#0b5cad; --accent-weak:#e8f0fa; --danger:#b42318; --ok:#1a7f37;
+  font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 6px 0 0}
+.badge{font-size:12px;padding:3px 9px;border-radius:999px;background:#eef2f6;color:var(--muted);white-space:nowrap}
+.badge.server{background:#e6f4ea;color:var(--ok)}
+.badge.dirty{background:#fff4e5;color:#9a5b00}
+.spacer{flex:1}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;cursor:pointer;min-height:34px}
+button:hover{background:#f0f3f6}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.primary:hover{background:#094c8f}
+button.danger{color:var(--danger)}
+button.small{min-height:28px;padding:3px 9px;font-size:13px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:5px;padding:5px 7px;background:#fff;min-height:32px;width:100%}
+textarea{resize:vertical;line-height:1.45}
+main{display:grid;grid-template-columns:250px minmax(440px,1fr) minmax(360px,1fr);gap:12px;padding:12px;height:calc(100vh - 56px)}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:auto;min-height:0}
+.pane-head{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:10px 12px;z-index:2}
+.pane-head h2{font-size:14px;margin:0 0 8px}
+.pane-body{padding:12px}
+/* list */
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.filters input[type=search]{grid-column:1/-1}
+#recordList{list-style:none;margin:0;padding:6px}
+#recordList li button{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:8px 10px;min-height:44px;background:transparent}
+#recordList li button:hover{background:#f3f6f9}
+#recordList li button[aria-current=true]{background:var(--accent-weak)}
+.rec-title{font-weight:600}
+.rec-sub{color:var(--muted);font-size:12px;margin-top:2px}
+.empty{color:var(--muted);padding:16px 12px;font-size:13px}
+.list-foot{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap}
+/* editor */
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 14px}
+fieldset:first-of-type{border-top:0;padding-top:0}
+legend{font-weight:700;font-size:13px;padding:0 0 6px;color:#2d3946}
+.grid{display:grid;gap:8px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.seg{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px}
+.seg-top{display:grid;grid-template-columns:70px 1fr auto auto;gap:6px;align-items:end}
+.seg-marks{display:flex;gap:10px}
+.seg-mid{display:grid;grid-template-columns:1fr 1fr 18px 1fr 1fr;gap:6px;align-items:end}
+.seg-mid .arrow{text-align:center;color:var(--muted);padding-bottom:7px}
+.chk{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap;min-height:32px}
+.chk input{width:auto;min-height:auto}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+.warn{color:var(--danger);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.veh-grid{grid-template-columns:2fr 1fr 1fr 1fr}
+.acc-grid{grid-template-columns:2fr 1fr}
+.note{margin-top:10px}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.tabbar{display:none}
+.row-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+/* preview */
+#preview{width:100%;height:auto;display:block;border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.06);background:#fff}
+#toast{position:fixed;right:16px;bottom:16px;background:#1d232b;color:#fff;padding:10px 14px;border-radius:6px;font-size:13px;opacity:0;transform:translateY(8px);transition:.18s;pointer-events:none;max-width:420px;z-index:20}
+#toast.show{opacity:1;transform:none}
+#toast.err{background:var(--danger)}
+#printImg{display:none}
+/* ---------- 태블릿·모바일: 탭 전환 ---------- */
+@media (max-width:1100px){
+  header{padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));gap:6px}
+  header h1{font-size:16px}
+  .spacer{display:none}
+  .actions{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -10px;padding:2px 10px 4px}
+  .actions::-webkit-scrollbar{display:none}
+  .actions button{flex:0 0 auto;min-height:42px}
+  main{display:block;height:auto;padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
+  .pane{display:none;overflow:visible}
+  body[data-tab=list] #paneList,body[data-tab=edit] #paneEdit,body[data-tab=preview] #panePreview{display:block}
+  .pane-head{position:static}
+  #recordList li button{min-height:56px}
+  .tabbar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar button{border:0;border-radius:0;min-height:56px;background:#fff;color:var(--muted);font-size:15px;position:relative}
+  .tabbar button[aria-selected=true]{color:var(--accent);font-weight:700;box-shadow:inset 0 3px 0 var(--accent)}
+  .tabbar .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d97706;margin-left:5px;vertical-align:2px}
+  .tabbar .dot[hidden]{display:none}
+  #toast{left:12px;right:12px;max-width:none;bottom:calc(68px + env(safe-area-inset-bottom))}
+  input,select,textarea{font-size:16px;min-height:42px} /* iOS 확대 방지 */
+  .chk{min-height:42px}
+  .chk input{width:20px;height:20px}
+}
+@media (max-width:560px){
+  .pane-body{padding:10px}
+  .g3,.acc-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  .veh-grid{grid-template-columns:repeat(3,1fr)}
+  .veh-grid>:first-child{grid-column:1/-1}
+  .seg-top{grid-template-columns:64px 1fr auto}
+  .seg-top .seg-marks{grid-column:1/-1;grid-row:2}
+  .seg-top .seg-del{grid-column:3;grid-row:1}
+  .seg-mid{grid-template-columns:1fr 1fr}
+  .seg-mid .arrow{display:none}
+  .row-actions .hint{flex-basis:100%}
+  #preview{border:0;box-shadow:none}
+}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  header,main,#toast{display:none!important}
+  #printImg{display:block;width:210mm;height:297mm}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>운전개황보고</h1>
+  <span id="modeBadge" class="badge">확인 중…</span>
+  <span id="dirtyBadge" class="badge dirty" hidden>저장 안 됨</span>
+  <span class="spacer"></span>
+  <div class="actions" role="toolbar" aria-label="문서 동작">
+  <button id="btnNew">새 문서</button>
+  <button id="btnSave" class="primary" title="Ctrl+S">저장</button>
+  <button id="btnCopy">복제</button>
+  <button id="btnDelete" class="danger">삭제</button>
+  <button id="btnJpeg">JPEG</button>
+  <button id="btnPdf">PDF</button>
+  <button id="btnPrint">인쇄</button>
+  </div>
+</header>
+
+<main>
+  <section class="pane" id="paneList" aria-label="문서 목록">
+    <div class="pane-head">
+      <h2>문서 목록</h2>
+      <div class="filters">
+        <input type="date" id="fFrom" aria-label="시작일">
+        <input type="date" id="fTo" aria-label="종료일">
+        <input type="search" id="fQ" placeholder="다이아·이름·열번 검색">
+      </div>
+    </div>
+    <ul id="recordList"></ul>
+    <div class="list-foot" id="localTools" hidden>
+      <button class="small" id="btnBackup">백업(JSON)</button>
+      <button class="small" id="btnRestore">복원</button>
+      <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+    </div>
+  </section>
+
+  <section class="pane" id="paneEdit" aria-label="편집">
+    <div class="pane-body">
+      <form id="editor" autocomplete="off" onsubmit="return false">
+        <fieldset>
+          <legend>기본 정보</legend>
+          <div class="grid g2">
+            <label class="f">날짜<input type="date" data-path="date" required></label>
+            <label class="f">다이아<input data-path="dia" placeholder="예: 21"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>승무원</legend>
+          <div class="grid g3">
+            <label class="f">기관사<input data-path="crew.driver"></label>
+            <label class="f">차장<input data-path="crew.conductor"></label>
+            <label class="f">수습<input data-path="crew.trainee"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>운전상황</legend>
+          <div id="segments"></div>
+          <div class="row-actions">
+            <button type="button" class="small" id="btnAddSeg">+ 운행 구간 추가</button>
+            <span class="hint">줄 번호(1–8)는 양식의 세로 위치입니다. 빈 줄을 두려면 번호를 건너뛰세요.</span>
+          </div>
+          <label class="f note">하단 메모 (예: OT, 기존열번)<input data-path="diagramNote"></label>
+        </fieldset>
+        <fieldset>
+          <legend>근무 시간</legend>
+          <div class="stats" id="statsBox"></div>
+          <div class="row-actions">
+            <button type="button" class="small" id="btnSum">계 자동 계산</button>
+            <span class="hint">운전+준비+정리+대기+편승 합계 (감시 시간 제외)</span>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>차량상태</legend>
+          <div class="grid veh-grid">
+            <label class="f">상태<input data-path="vehicle.status"></label>
+            <label class="f">차량 1<input data-path="vehicle.cars.0" inputmode="numeric" placeholder="호"></label>
+            <label class="f">차량 2<input data-path="vehicle.cars.1" inputmode="numeric"></label>
+            <label class="f">차량 3<input data-path="vehicle.cars.2" inputmode="numeric"></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>사고관계</legend>
+          <div class="grid acc-grid">
+            <label class="f">내용<textarea rows="3" data-path="accident.text"></textarea></label>
+            <label class="f">우측 비고<textarea rows="3" data-path="accident.remark"></textarea></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>교육사항</legend>
+          <textarea rows="4" data-path="education" aria-label="교육사항"></textarea>
+        </fieldset>
+      </form>
+    </div>
+  </section>
+
+  <section class="pane" id="panePreview" aria-label="미리보기">
+    <div class="pane-head"><h2>미리보기 (A4)</h2></div>
+    <div class="pane-body"><canvas id="preview" width="1240" height="1754"></canvas></div>
+  </section>
+</main>
+
+<nav class="tabbar" role="tablist" aria-label="화면 전환">
+  <button type="button" role="tab" data-tab="list" aria-controls="paneList">목록</button>
+  <button type="button" role="tab" data-tab="edit" aria-controls="paneEdit">작성<span class="dot" hidden></span></button>
+  <button type="button" role="tab" data-tab="preview" aria-controls="panePreview">미리보기</button>
+</nav>
+
+<img id="printImg" alt="">
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ===================== 상수 ===================== */
+const STATIONS = [
+  ['baseL','기지 (좌)'],['seongsuL','성수 (좌)'],['sindorim','신도림'],
+  ['dongdaemun','동대문'],['seongsuR','성수 (우)'],['baseR','기지 (우)']
+];
+const HEADER_LABELS = [['baseL','기지'],['seongsuL','성수'],['sindorim','신도림'],['dongdaemun','동대문'],['seongsuR','성 수'],['baseR','기지']];
+const ANCHOR = {baseL:220, seongsuL:322, sindorim:480, dongdaemun:572, seongsuR:680, baseR:795};
+const STAT_FIELDS = [
+  ['drive','운전시간'],['prep','준비시간'],['clean','정리시간'],['wait','대기시간'],
+  ['ride','편승 시간'],['watch','감시 시간'],['total','계'],['km','주행키로'],['night','야간시간']
+];
+const DEFAULT_EDU = '신호.진로 확인 철저\n운행 중 전자기기 사용 금지\n출입문. 안전문 확인 철저';
+const MAX_ROW = 8;
+
+/* ===================== 유틸 ===================== */
+const $ = s => document.querySelector(s);
+const clone = o => JSON.parse(JSON.stringify(o));
+const pad = n => String(n).padStart(2,'0');
+function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function nowStamp(){ const d=new Date(); return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function genId(){ return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function toast(msg, isErr){
+  const t=$('#toast'); t.textContent=msg; t.className='show'+(isErr?' err':'');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.className='', isErr?5000:2200);
+}
+function getPath(o,p){ return p.split('.').reduce((a,k)=>a==null?a:a[k], o); }
+function setPath(o,p,v){ const ks=p.split('.'); let a=o; for(let i=0;i<ks.length-1;i++) a=a[ks[i]]; a[ks[ks.length-1]]=v; }
+function parseHM(s){
+  s=String(s||'').trim(); if(!s) return 0;
+  const m=s.match(/^(\d{1,3}):(\d{2})(?::\d{2})?$/); if(!m) return null;
+  return (+m[1])*60 + (+m[2]);
+}
+const fmtHM = min => `${Math.floor(min/60)}:${pad(min%60)}`;
+
+function blankReport(){
+  return {
+    id:null, date:todayStr(), dia:'',
+    crew:{driver:'',conductor:'',trainee:''},
+    segments:[], diagramNote:'',
+    stats:{drive:'',prep:'',clean:'',wait:'',ride:'',watch:'',total:'',km:'',night:''},
+    vehicle:{status:'양  호', cars:['','','']},
+    accident:{text:'',remark:''},
+    education:DEFAULT_EDU,
+    createdAt:null, updatedAt:null
+  };
+}
+function normalize(r){
+  const b=blankReport();
+  const out={...b, ...r};
+  out.crew={...b.crew, ...(r.crew||{})};
+  out.stats={...b.stats, ...(r.stats||{})};
+  out.vehicle={...b.vehicle, ...(r.vehicle||{})};
+  const cars=Array.isArray(out.vehicle.cars)?out.vehicle.cars.slice(0,3):[];
+  while(cars.length<3) cars.push('');
+  out.vehicle.cars=cars;
+  out.accident={...b.accident, ...(r.accident||{})};
+  out.segments=Array.isArray(r.segments)?r.segments.map(s=>({
+    row:1, trainNo:'', from:'seongsuL', depTime:'', to:'dongdaemun', arrTime:'', outMark:false, inMark:false, ...s
+  })):[];
+  return out;
+}
+function summary(r){
+  return {id:r.id, date:r.date, dia:r.dia, driver:r.crew?.driver||'', conductor:r.crew?.conductor||'',
+    trains:(r.segments||[]).map(s=>s.trainNo).join(' '), updatedAt:r.updatedAt};
+}
+
+/* ===================== 저장소 ===================== */
+const LocalStore = {
+  mode:'local', KEY:'unjeon-report.v1',
+  _all(){ try{ return JSON.parse(localStorage.getItem(this.KEY)||'[]'); }catch(e){ return []; } },
+  _save(a){
+    try{ localStorage.setItem(this.KEY, JSON.stringify(a)); }
+    catch(e){ throw new Error('브라우저 저장 공간에 저장하지 못했습니다: '+e.message); }
+  },
+  async list(){ return this._all().map(summary); },
+  async get(id){ const r=this._all().find(x=>x.id===id); if(!r) throw new Error('문서를 찾을 수 없습니다.'); return r; },
+  async create(r){
+    const a=this._all(), now=new Date().toISOString();
+    const n={...clone(r), id:genId(), createdAt:now, updatedAt:now};
+    a.push(n); this._save(a); return n;
+  },
+  async update(r){
+    const a=this._all(), i=a.findIndex(x=>x.id===r.id);
+    if(i<0) throw new Error('이미 삭제된 문서입니다.');
+    if(a[i].updatedAt!==r.updatedAt) throw new Error('다른 창에서 먼저 수정된 문서입니다. 목록에서 다시 열어주세요.');
+    const n={...clone(r), updatedAt:new Date().toISOString()}; a[i]=n; this._save(a); return n;
+  },
+  async remove(id){ this._save(this._all().filter(x=>x.id!==id)); },
+  async exportAll(){ return this._all(); },
+  async importAll(list){
+    const a=this._all(); let n=0;
+    for(const r of list){ if(!r||typeof r!=='object'||!r.date) continue;
+      const now=new Date().toISOString();
+      a.push({...normalize(r), id:genId(), createdAt:r.createdAt||now, updatedAt:now}); n++; }
+    this._save(a); return n;
+  }
+};
+const ServerStore = {
+  mode:'server', base:'api/reports',
+  async req(url, opt={}){
+    let res;
+    try{ res=await fetch(url,{headers:{'Content-Type':'application/json'}, cache:'no-store', ...opt}); }
+    catch(e){ throw new Error('서버에 연결할 수 없습니다.'); }
+    const t=await res.text(); let body=null; try{ body=t?JSON.parse(t):null; }catch(e){}
+    if(!res.ok) throw new Error((body&&body.error)||`서버 오류 (${res.status})`);
+    return body;
+  },
+  list(){ return this.req(this.base); },
+  get(id){ return this.req(`${this.base}/${encodeURIComponent(id)}`); },
+  create(r){ return this.req(this.base,{method:'POST', body:JSON.stringify(r)}); },
+  update(r){ return this.req(`${this.base}/${encodeURIComponent(r.id)}`,{method:'PUT', body:JSON.stringify(r)}); },
+  remove(id){ return this.req(`${this.base}/${encodeURIComponent(id)}`,{method:'DELETE'}); }
+};
+async function detectStore(){
+  if(location.protocol.startsWith('http')){
+    try{ const r=await fetch('api/health',{cache:'no-store'}); if(r.ok && (await r.json()).ok) return ServerStore; }catch(e){}
+  }
+  return LocalStore;
+}
+
+/* ===================== 상태 ===================== */
+const state = { store:null, current:blankReport(), dirty:false, list:[] };
+function setDirty(v){ state.dirty=v; $('#dirtyBadge').hidden=!v; $('.tabbar .dot').hidden=!v; }
+function setTab(name){
+  document.body.dataset.tab=name;
+  document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.tab===name)));
+  if(name==='preview') schedulePreview();
+  window.scrollTo(0,0);
+}
+function confirmDiscard(){ return !state.dirty || confirm('저장하지 않은 변경 내용이 있습니다. 버리고 진행할까요?'); }
+
+/* ===================== 목록 ===================== */
+async function refreshList(){
+  try{ state.list = await state.store.list(); }
+  catch(e){ toast(e.message,true); state.list=[]; }
+  renderList();
+}
+function renderList(){
+  const from=$('#fFrom').value, to=$('#fTo').value, q=$('#fQ').value.trim().toLowerCase();
+  const items=state.list.filter(s=>{
+    if(from && s.date<from) return false;
+    if(to && s.date>to) return false;
+    if(q){ const hay=[s.dia,s.driver,s.conductor,s.trains].join(' ').toLowerCase(); if(!hay.includes(q)) return false; }
+    return true;
+  }).sort((a,b)=> (b.date||'').localeCompare(a.date||'') || String(a.dia).localeCompare(String(b.dia),'ko',{numeric:true}));
+  const ul=$('#recordList'); ul.innerHTML='';
+  if(!items.length){ const li=document.createElement('li'); li.className='empty';
+    li.textContent= state.list.length? '조건에 맞는 문서가 없습니다.' : '저장된 문서가 없습니다. 오른쪽에서 작성 후 저장하세요.'; ul.append(li); return; }
+  for(const s of items){
+    const li=document.createElement('li'); const b=document.createElement('button'); b.type='button';
+    if(String(s.id)===String(state.current.id)) b.setAttribute('aria-current','true');
+    const t=document.createElement('div'); t.className='rec-title'; t.textContent=`${s.date} · ${s.dia||'-'} 다이아`;
+    const sub=document.createElement('div'); sub.className='rec-sub';
+    sub.textContent=[s.driver&&`기관사 ${s.driver}`, s.conductor&&`차장 ${s.conductor}`].filter(Boolean).join(' / ')||'승무원 미입력';
+    b.append(t,sub); b.addEventListener('click',()=>openRecord(s.id)); li.append(b); ul.append(li);
+  }
+}
+async function openRecord(id){
+  if(!confirmDiscard()) return;
+  try{ state.current=normalize(await state.store.get(id)); setDirty(false); fillForm(); renderList(); schedulePreview(); setTab('edit'); }
+  catch(e){ toast(e.message,true); }
+}
+
+/* ===================== 편집 폼 ===================== */
+function buildStats(){
+  const box=$('#statsBox');
+  for(const [k,label] of STAT_FIELDS){
+    const l=document.createElement('label'); l.className='f'; l.textContent=label+(k==='km'?' (km)':'');
+    const i=document.createElement('input'); i.dataset.path='stats.'+k; i.placeholder=k==='km'?'146.6':'0:00';
+    i.inputMode=k==='km'?'decimal':'numeric'; if(k!=='km') i.dataset.time='1';
+    l.append(i); box.append(l);
+  }
+}
+function fillForm(){
+  document.querySelectorAll('#editor [data-path]').forEach(el=>{ const v=getPath(state.current, el.dataset.path); el.value= v==null?'':v; });
+  renderSegments(); updateButtons();
+}
+function updateButtons(){
+  const saved=!!state.current.id;
+  $('#btnDelete').disabled=!saved; $('#btnCopy').disabled=!saved;
+}
+function stationSelect(value, field, idx){
+  const s=document.createElement('select'); s.dataset.seg=idx; s.dataset.field=field;
+  s.setAttribute('aria-label', field==='from'?'출발 위치':'도착 위치');
+  for(const [k,l] of STATIONS){ const o=document.createElement('option'); o.value=k; o.textContent=l; if(k===value) o.selected=true; s.append(o); }
+  return s;
+}
+function mkInput(value, field, idx, ph, label, attrs={}){
+  const i=document.createElement('input'); i.value=value??''; i.dataset.seg=idx; i.dataset.field=field;
+  if(ph) i.placeholder=ph; i.setAttribute('aria-label',label); Object.assign(i,attrs); return i;
+}
+function wrapLabel(text, el){ const l=document.createElement('label'); l.className='f'; l.append(text, el); return l; }
+function renderSegments(){
+  const box=$('#segments'); box.innerHTML='';
+  if(!state.current.segments.length){ const p=document.createElement('p'); p.className='hint'; p.textContent='운행 구간이 없습니다.'; box.append(p); }
+  state.current.segments.forEach((s,idx)=>{
+    const card=document.createElement('div'); card.className='seg';
+    const top=document.createElement('div'); top.className='seg-top';
+    top.append(
+      wrapLabel('줄', mkInput(s.row,'row',idx,'','줄 번호',{type:'number',min:1,max:MAX_ROW})),
+      wrapLabel('열번', mkInput(s.trainNo,'trainNo',idx,'예: 2137','열번',{inputMode:'numeric'}))
+    );
+    const marks=document.createElement('div'); marks.className='seg-marks';
+    for(const [f,t] of [['outMark','출고 ●'],['inMark','입고 ▼']]){
+      const l=document.createElement('label'); l.className='chk';
+      const c=document.createElement('input'); c.type='checkbox'; c.checked=!!s[f]; c.dataset.seg=idx; c.dataset.field=f;
+      l.append(c,t); marks.append(l);
+    }
+    top.append(marks);
+    const del=document.createElement('button'); del.type='button'; del.className='small danger seg-del'; del.textContent='삭제';
+    del.setAttribute('aria-label',`${idx+1}번째 구간 삭제`);
+    del.addEventListener('click',()=>{ state.current.segments.splice(idx,1); setDirty(true); renderSegments(); schedulePreview(); });
+    top.append(del);
+    const mid=document.createElement('div'); mid.className='seg-mid';
+    const arrow=document.createElement('span'); arrow.className='arrow'; arrow.textContent='→';
+    mid.append(
+      wrapLabel('출발', stationSelect(s.from,'from',idx)),
+      wrapLabel('출발 시각', mkInput(s.depTime,'depTime',idx,'10:52','출발 시각',{inputMode:'numeric'})),
+      arrow,
+      wrapLabel('도착', stationSelect(s.to,'to',idx)),
+      wrapLabel('도착 시각', mkInput(s.arrTime,'arrTime',idx,'12:09','도착 시각',{inputMode:'numeric'}))
+    );
+    card.append(top,mid);
+    if(s.from===s.to){ const w=document.createElement('div'); w.className='warn'; w.textContent='출발과 도착 위치가 같아 양식에 표시되지 않습니다.'; card.append(w); }
+    box.append(card);
+  });
+}
+/* 숫자만 입력해도 시각으로 변환: 1052 → 10:52, 030 → 0:30 */
+function normalizeTime(v){
+  const s=String(v||'').trim();
+  if(/^\d{3,4}$/.test(s)) return `${+s.slice(0,-2)}:${s.slice(-2)}`;
+  return s;
+}
+function onEditorInput(e){
+  const el=e.target;
+  if(e.type==='change' && (el.dataset.time || el.dataset.field==='depTime' || el.dataset.field==='arrTime')){
+    const n=normalizeTime(el.value); if(n!==el.value) el.value=n;
+  }
+  if(el.dataset.path){ setPath(state.current, el.dataset.path, el.value); }
+  else if(el.dataset.seg!=null){
+    const s=state.current.segments[+el.dataset.seg]; const f=el.dataset.field;
+    if(el.type==='checkbox') s[f]=el.checked;
+    else if(f==='row') s[f]=Math.min(MAX_ROW,Math.max(1,parseInt(el.value,10)||1));
+    else s[f]=el.value;
+    if(f==='from'||f==='to') { renderSegments(); }
+  } else return;
+  setDirty(true); schedulePreview();
+}
+function addSegment(){
+  const rows=state.current.segments.map(s=>+s.row||0);
+  const row=Math.min(MAX_ROW,(rows.length?Math.max(...rows):0)+1);
+  state.current.segments.push({row, trainNo:'', from:'seongsuL', depTime:'', to:'dongdaemun', arrTime:'', outMark:false, inMark:false});
+  setDirty(true); renderSegments(); schedulePreview();
+  const inputs=document.querySelectorAll('#segments input[data-field=trainNo]'); inputs[inputs.length-1]?.focus();
+}
+function autoSum(){
+  const keys=['drive','prep','clean','wait','ride']; let total=0;
+  for(const k of keys){ const v=parseHM(state.current.stats[k]);
+    if(v===null){ toast(`'${STAT_FIELDS.find(x=>x[0]===k)[1]}' 값을 H:MM 형식으로 입력하세요.`,true); return; }
+    total+=v; }
+  state.current.stats.total=fmtHM(total); $('[data-path="stats.total"]').value=state.current.stats.total;
+  setDirty(true); schedulePreview();
+}
+
+/* ===================== CRUD 동작 ===================== */
+async function save(){
+  const r=state.current;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')){ toast('날짜를 입력하세요.',true); return; }
+  try{
+    const saved = r.id ? await state.store.update(r) : await state.store.create(r);
+    state.current=normalize(saved); setDirty(false); fillForm(); await refreshList(); toast('저장했습니다.');
+  }catch(e){ toast(e.message,true); }
+}
+function newDoc(){
+  if(!confirmDiscard()) return;
+  state.current=blankReport(); setDirty(false); fillForm(); renderList(); schedulePreview(); setTab('edit');
+}
+function copyDoc(){
+  const c=normalize(clone(state.current)); c.id=null; c.createdAt=null; c.updatedAt=null; c.date=todayStr();
+  state.current=c; setDirty(true); fillForm(); renderList(); schedulePreview(); setTab('edit'); toast('복제했습니다. 날짜를 확인하고 저장하세요.');
+}
+async function del(){
+  if(!state.current.id) return;
+  if(!confirm(`${state.current.date} ${state.current.dia||''} 다이아 문서를 삭제할까요?`)) return;
+  try{ await state.store.remove(state.current.id); state.current=blankReport(); setDirty(false); fillForm(); await refreshList(); schedulePreview(); toast('삭제했습니다.'); }
+  catch(e){ toast(e.message,true); }
+}
+
+/* ===================== 그리기 (A4, 150dpi 기준 좌표) ===================== */
+const PAGE={w:1240,h:1754};
+const SERIF='"Batang","바탕","BatangChe","AppleMyungjo","Noto Serif KR","Nanum Myeongjo",serif';
+const SANS='"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+const G={L:84,R:1141,C1:243,C2:530,C3:853,LB:152,crewTop:440,crewMid:510,runTop:582,
+  statTop:618,vehTop:976,accTop:1212,eduTop:1448,bottom:1676,rowY0:676,rowGap:36};
+
+function setFont(ctx,size,weight='normal',fam=SERIF){ ctx.font=`${weight} ${size}px ${fam}`; }
+function txt(ctx,s,x,y,size,align='left',opt={}){
+  s=String(s??''); if(!s) return 0;
+  setFont(ctx,size,opt.weight||'normal',opt.fam||SERIF); ctx.textAlign='left';
+  const w=ctx.measureText(s).width;
+  let x0= align==='center'? x-w/2 : align==='right'? x-w : x;
+  if(opt.minX!=null && x0<opt.minX) x0=opt.minX;
+  if(opt.maxX!=null && x0+w>opt.maxX) x0=Math.max(opt.minX??-1e9, opt.maxX-w);
+  ctx.fillText(s,x0,y); return w;
+}
+function line(ctx,x1,y1,x2,y2,w=1.6){ ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+function vlabel(ctx,str,x,top,bottom,size=20){
+  const ch=[...str]; ch.forEach((c,i)=>txt(ctx,c,x,top+(bottom-top)*(i+.5)/ch.length+size*.35,size,'center'));
+}
+function wrapLines(ctx,text,maxW){
+  const out=[];
+  for(const para of String(text||'').split('\n')){
+    if(!para){ out.push(''); continue; }
+    let cur='';
+    for(const ch of [...para]){
+      if(ctx.measureText(cur+ch).width>maxW && cur){ out.push(cur); cur=ch.trimStart(); }
+      else cur+=ch;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+function block(ctx,text,x0,x1,top,bottom,size,lh){
+  setFont(ctx,size);
+  let lines=wrapLines(ctx,text,x1-x0-30);
+  const maxLines=Math.max(1,Math.floor((bottom-top-16)/lh));
+  if(lines.length>maxLines){ lines=lines.slice(0,maxLines); lines[maxLines-1]+=' …'; }
+  const startY=(top+bottom)/2 - (lines.length*lh)/2 + lh*.5 + size*.35;
+  lines.forEach((l,i)=>txt(ctx,l,(x0+x1)/2,startY+i*lh,size,'center'));
+}
+
+function drawReport(ctx,r){
+  ctx.save();
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,PAGE.w,PAGE.h);
+  ctx.fillStyle='#111'; ctx.strokeStyle='#111'; ctx.textBaseline='alphabetic'; ctx.lineCap='square';
+
+  // 제목
+  const title='운 전 개 황 보 고';
+  const tw=txt(ctx,title,575,268,40,'center',{weight:'bold'});
+  line(ctx,575-tw/2-6,282,575+tw/2+6,282,2.2); line(ctx,575-tw/2-6,287,575+tw/2+6,287,1);
+
+  // 결재란
+  ctx.strokeRect(768,282,G.R-768,128); ctx.lineWidth=1.6;
+  line(ctx,945,282,945,410); line(ctx,768,344,G.R,344);
+  txt(ctx,'운용계획',856,309,17,'center'); txt(ctx,'담당부장',856,333,17,'center');
+  txt(ctx,'소장',1043,320,19,'center'); txt(ctx,'전결',856,384,18,'center');
+
+  // 날짜/다이아
+  const [yy,mm,dd]=(r.date||'').split('-');
+  txt(ctx,`${yy||''}년`,105,402,26); txt(ctx,`${mm||''}월`,232,402,26); txt(ctx,`${dd||''}일`,342,402,26);
+  txt(ctx,'제',470,402,26); txt(ctx,r.dia,548,402,26,'center',{maxX:600}); txt(ctx,'다이아',606,402,26);
+
+  // 표 테두리 및 구분선
+  ctx.lineWidth=2; ctx.strokeRect(G.L,G.crewTop,G.R-G.L,G.bottom-G.crewTop);
+  line(ctx,G.C1,G.crewMid,G.R,G.crewMid);
+  for(const y of [G.runTop,G.vehTop,G.accTop,G.eduTop]) line(ctx,G.L,y,G.R,y);
+  line(ctx,G.C1,G.crewTop,G.C1,G.runTop); line(ctx,G.C2,G.crewTop,G.C2,G.runTop);
+  line(ctx,G.C3,G.crewTop,G.C3,G.bottom); line(ctx,G.LB,G.runTop,G.LB,G.bottom);
+
+  // 승무원
+  txt(ctx,'승무원',(G.L+G.C1)/2,503,22,'center'); txt(ctx,'성    명',(G.L+G.C1)/2,533,22,'center');
+  const crewCols=[[G.C1,G.C2,'기    관    사',r.crew.driver],[G.C2,G.C3,'차          장',r.crew.conductor],[G.C3,G.R,'수          습',r.crew.trainee]];
+  for(const [a,b,h,name] of crewCols){ txt(ctx,h,(a+b)/2,484,22,'center'); txt(ctx,name,(a+b)/2,558,30,'center',{minX:a+6,maxX:b-6}); }
+
+  // 운전상황
+  vlabel(ctx,'운전상황',(G.L+G.LB)/2,G.runTop+20,G.vehTop-20,20);
+  for(const [k,l] of HEADER_LABELS) txt(ctx,l,ANCHOR[k],612,18,'center');
+  const tMin=G.LB+4, tMax=G.C3-4;
+  for(const s of r.segments){
+    const x1=ANCHOR[s.from], x2=ANCHOR[s.to];
+    if(x1==null||x2==null||x1===x2) continue;
+    const row=Math.min(MAX_ROW,Math.max(1,+s.row||1)); const y=G.rowY0+(row-1)*G.rowGap;
+    const left=Math.min(x1,x2), right=Math.max(x1,x2), depLeft=x1<x2;
+    line(ctx,left,y,right,y,1.8);
+    txt(ctx,s.trainNo,(left+right)/2,y-6,22,'center');
+    const lt=depLeft?s.depTime:s.arrTime, rt=depLeft?s.arrTime:s.depTime;
+    const lm=depLeft?s.outMark:s.inMark, rm=depLeft?s.inMark:s.outMark;
+    txt(ctx,lt,left-7,lm?y-8:y+6,18,'right',{minX:tMin,maxX:tMax});
+    txt(ctx,rt,right+7,rm?y-8:y+6,18,'left',{minX:tMin,maxX:tMax});
+    if(s.outMark){ // 출고: ● 에서 꺾여 내려와 출발점으로
+      const ex=depLeft?left:right, o=depLeft?-1:1, dx=ex+o*95;
+      line(ctx,ex,y,dx,y,1.8); line(ctx,dx,y,dx,y-34,1.8);
+      ctx.beginPath(); ctx.arc(dx,y-34,8,0,Math.PI*2); ctx.fill();
+    }
+    if(s.inMark){ // 입고: 도착점에서 꺾여 ▼
+      const ex=depLeft?right:left, o=depLeft?1:-1, dx=ex+o*95;
+      line(ctx,ex,y,dx,y,1.8); line(ctx,dx,y,dx,y+28,1.8);
+      ctx.beginPath(); ctx.moveTo(dx-10,y+26); ctx.lineTo(dx+10,y+26); ctx.lineTo(dx,y+44); ctx.closePath(); ctx.fill();
+    }
+  }
+  txt(ctx,r.diagramNote,(G.LB+G.C3)/2,958,20,'center',{minX:tMin,maxX:tMax});
+
+  // 근무 시간
+  const rh=(G.vehTop-G.statTop)/STAT_FIELDS.length;
+  STAT_FIELDS.forEach(([k,label],i)=>{
+    const top=G.statTop+i*rh, by=top+rh*.68;
+    const lab = k==='total' ? '계' : label;
+    if(k==='total'){ txt(ctx,'계',G.C3+50,by,19); txt(ctx,':',G.C3+128,by,19); }
+    else txt(ctx,lab+' :',G.C3+8,by,19);
+    const v=r.stats[k];
+    if(k==='km'){ txt(ctx,'km',G.R-10,by,20,'right'); txt(ctx,v,G.R-46,by,22,'right'); }
+    else txt(ctx,v,G.R-36,by,22,'right');
+    if(i<STAT_FIELDS.length-1) line(ctx,G.C3,top+rh,G.R,top+rh,1.4);
+  });
+
+  // 차량상태
+  vlabel(ctx,'차량상태',(G.L+G.LB)/2,G.vehTop+20,G.accTop-20,20);
+  txt(ctx,r.vehicle.status,(G.LB+G.C3)/2,(G.vehTop+G.accTop)/2+13,38,'center',{minX:G.LB+8,maxX:G.C3-8});
+  [1016,1094,1172].forEach((y,i)=>{ txt(ctx,'호',G.R-12,y,22,'right'); txt(ctx,r.vehicle.cars[i],G.R-80,y+2,30,'right'); });
+
+  // 사고관계
+  vlabel(ctx,'사고관계',(G.L+G.LB)/2,G.accTop+20,G.eduTop-20,20);
+  block(ctx,r.accident.text,G.LB,G.C3,G.accTop,G.eduTop,24,40);
+  block(ctx,r.accident.remark,G.C3,G.R,G.accTop,G.eduTop,20,32);
+
+  // 교육사항
+  vlabel(ctx,'교육사항',(G.L+G.LB)/2,G.eduTop+20,G.bottom-20,20);
+  block(ctx,r.education,G.LB,G.C3,G.eduTop,G.bottom,24,40);
+
+  // 하단
+  txt(ctx,'본 문서의 불법유출 시, 관계법과 규정에 의해 처벌됩니다.',30,1732,16,'left',{fam:SANS});
+  txt(ctx,`출력 ${nowStamp()}`,1210,1732,16,'right',{fam:SANS});
+  ctx.restore();
+}
+
+let previewQueued=false;
+function schedulePreview(){
+  if(previewQueued) return; previewQueued=true;
+  requestAnimationFrame(()=>{ previewQueued=false; drawReport($('#preview').getContext('2d'), state.current); });
+}
+
+/* ===================== 내보내기 ===================== */
+function renderCanvas(scale=2){
+  const c=document.createElement('canvas'); c.width=PAGE.w*scale; c.height=PAGE.h*scale;
+  const ctx=c.getContext('2d'); ctx.scale(scale,scale); drawReport(ctx,state.current); return c;
+}
+function canvasToJpegBytes(c,q=0.92){
+  return new Promise((res,rej)=>c.toBlob(b=>{ if(!b) return rej(new Error('이미지 생성 실패')); b.arrayBuffer().then(a=>res(new Uint8Array(a)),rej); },'image/jpeg',q));
+}
+function fileBase(){
+  const r=state.current; return `운전개황보고_${r.date||'날짜없음'}_${(r.dia||'').replace(/[\\/:*?"<>|]/g,'')||'0'}다이아`;
+}
+function download(blob,name){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+/* JPEG 한 장을 A4 페이지 전체에 넣은 PDF를 직접 생성 (외부 라이브러리 없음) */
+function buildPdf(jpeg,pxW,pxH){
+  const enc=new TextEncoder(), chunks=[], offs=[]; let len=0;
+  const push=d=>{ const b=typeof d==='string'?enc.encode(d):d; chunks.push(b); len+=b.length; };
+  const obj=(n,body)=>{ offs[n]=len; push(`${n} 0 obj\n`); for(const p of [].concat(body)) push(p); push('\nendobj\n'); };
+  const W=595.28, H=841.89, content=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+  push(new Uint8Array([0x25,0x50,0x44,0x46,0x2D,0x31,0x2E,0x34,0x0A,0x25,0xE2,0xE3,0xCF,0xD3,0x0A])); // %PDF-1.4 + binary marker
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4,[`<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream']);
+  obj(5,[`<< /Length ${content.length} >>\nstream\n`, content, '\nendstream']);
+  const xref=len;
+  push(`xref\n0 6\n0000000000 65535 f \n`+[1,2,3,4,5].map(n=>String(offs[n]).padStart(10,'0')+' 00000 n \n').join(''));
+  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks,{type:'application/pdf'});
+}
+async function exportJpeg(){
+  try{ const c=renderCanvas(2); const b=await canvasToJpegBytes(c); download(new Blob([b],{type:'image/jpeg'}),fileBase()+'.jpg'); }
+  catch(e){ toast(e.message,true); }
+}
+async function exportPdf(){
+  try{ const c=renderCanvas(2); const b=await canvasToJpegBytes(c); download(buildPdf(b,c.width,c.height),fileBase()+'.pdf'); }
+  catch(e){ toast(e.message,true); }
+}
+function printDoc(){
+  const img=$('#printImg'); img.onload=()=>{ img.onload=null; window.print(); };
+  img.src=renderCanvas(2).toDataURL('image/png');
+}
+
+/* ===================== 로컬 백업 ===================== */
+async function backup(){
+  const all=await LocalStore.exportAll();
+  download(new Blob([JSON.stringify({app:'unjeon-report',version:1,exportedAt:new Date().toISOString(),records:all},null,2)],{type:'application/json'}),
+    `운전개황보고_백업_${todayStr()}.json`);
+}
+async function restore(file){
+  try{
+    const data=JSON.parse(await file.text()); const list=Array.isArray(data)?data:data.records;
+    if(!Array.isArray(list)) throw new Error('백업 파일 형식이 아닙니다.');
+    const n=await LocalStore.importAll(list); await refreshList(); toast(`${n}건을 추가했습니다.`);
+  }catch(e){ toast('복원 실패: '+e.message,true); }
+}
+
+/* ===================== 시작 ===================== */
+async function init(){
+  buildStats(); setTab('edit');
+  document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+  $('#editor').addEventListener('input',onEditorInput);
+  $('#editor').addEventListener('change',onEditorInput);
+  $('#btnAddSeg').addEventListener('click',addSegment);
+  $('#btnSum').addEventListener('click',autoSum);
+  $('#btnSave').addEventListener('click',save);
+  $('#btnNew').addEventListener('click',newDoc);
+  $('#btnCopy').addEventListener('click',copyDoc);
+  $('#btnDelete').addEventListener('click',del);
+  $('#btnJpeg').addEventListener('click',exportJpeg);
+  $('#btnPdf').addEventListener('click',exportPdf);
+  $('#btnPrint').addEventListener('click',printDoc);
+  for(const id of ['#fFrom','#fTo','#fQ']) $(id).addEventListener('input',renderList);
+  $('#btnBackup').addEventListener('click',backup);
+  $('#btnRestore').addEventListener('click',()=>$('#restoreFile').click());
+  $('#restoreFile').addEventListener('change',e=>{ if(e.target.files[0]) restore(e.target.files[0]); e.target.value=''; });
+  document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); save(); } });
+  window.addEventListener('beforeunload',e=>{ if(state.dirty){ e.preventDefault(); e.returnValue=''; } });
+
+  state.store=await detectStore();
+  const badge=$('#modeBadge');
+  if(state.store.mode==='server'){ badge.textContent='서버 저장 (공용)'; badge.classList.add('server'); }
+  else {
+    badge.textContent='이 기기에만 저장'; $('#localTools').hidden=false;
+    try{ navigator.storage?.persist?.(); }catch(e){} // 브라우저가 데이터를 임의로 지우지 않도록 요청
+  }
+  if('serviceWorker' in navigator && window.isSecureContext && location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('sw.js').catch(()=>{}); // 오프라인 사용·홈 화면 설치
+  }
+  fillForm(); schedulePreview(); await refreshList();
+}
+init();
+</script>
+</body>
+</html>
