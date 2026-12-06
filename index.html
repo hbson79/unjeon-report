@@ -61,10 +61,19 @@ legend{font-weight:700;font-size:13px;padding:0 0 6px;color:#2d3946}
 .g3{grid-template-columns:repeat(3,1fr)}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .seg{border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px;display:grid;gap:6px}
-.seg-top{display:grid;grid-template-columns:70px 1fr auto auto;gap:6px;align-items:end}
+.seg-top{display:grid;grid-template-columns:70px 1fr auto;gap:6px;align-items:end}
 .seg-marks{display:flex;gap:10px}
-.seg-mid{display:grid;grid-template-columns:1fr 1fr 18px 1fr 1fr;gap:6px;align-items:end}
-.seg-mid .arrow{text-align:center;color:var(--muted);padding-bottom:7px}
+.seg-times{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.routes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.chip{border-radius:999px;padding:6px 12px;min-height:38px;background:#fff;border:1px solid var(--line);font-size:13px}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chip-arrow{opacity:.7}
+.route-hint{margin:0;flex:1 1 100%}
+.linkish{border:0;background:none;color:var(--accent);padding:2px 4px;min-height:28px;font-size:12px;text-decoration:underline}
+.linkish:hover{background:none}
+.custom-row{display:grid;grid-template-columns:1fr 18px 1fr auto;gap:6px;align-items:end;flex:1 1 100%}
+.custom-row .arrow{text-align:center;color:var(--muted);padding-bottom:9px}
 .chk{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);white-space:nowrap;min-height:32px}
 .chk input{width:auto;min-height:auto}
 .hint{font-size:12px;color:var(--muted);margin:4px 0 0}
@@ -112,10 +121,10 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu
   .veh-grid{grid-template-columns:repeat(3,1fr)}
   .veh-grid>:first-child{grid-column:1/-1}
   .seg-top{grid-template-columns:64px 1fr auto}
-  .seg-top .seg-marks{grid-column:1/-1;grid-row:2}
-  .seg-top .seg-del{grid-column:3;grid-row:1}
-  .seg-mid{grid-template-columns:1fr 1fr}
-  .seg-mid .arrow{display:none}
+  .chip{flex:1 1 100%;min-height:44px;font-size:15px}
+  .custom-row{grid-template-columns:1fr 1fr}
+  .custom-row .arrow{display:none}
+  .custom-row .linkish{grid-column:1/-1;justify-self:start}
   .row-actions .hint{flex-basis:100%}
   #preview{border:0;box-shadow:none}
 }
@@ -186,7 +195,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu
           <div id="segments"></div>
           <div class="row-actions">
             <button type="button" class="small" id="btnAddSeg">+ 운행 구간 추가</button>
-            <span class="hint">줄 번호(1–8)는 양식의 세로 위치입니다. 빈 줄을 두려면 번호를 건너뛰세요.</span>
+            <span class="hint">열번 홀짝에 맞는 구간만 보여줍니다. 새 구간의 출발 시각은 앞 구간 도착 +1분으로 채워집니다. 줄 번호(1–8)는 양식의 세로 위치입니다.</span>
           </div>
           <label class="f note">하단 메모 (예: OT, 기존열번)<input data-path="diagramNote"></label>
         </fieldset>
@@ -296,8 +305,8 @@ function normalize(r){
   out.vehicle.cars=cars;
   out.accident={...b.accident, ...(r.accident||{})};
   out.segments=Array.isArray(r.segments)?r.segments.map(s=>({
-    row:1, trainNo:'', from:'seongsuL', depTime:'', to:'dongdaemun', arrTime:'', outMark:false, inMark:false, ...s
-  })):[];
+    row:1, trainNo:'', from:'', depTime:'', to:'', arrTime:'', outMark:false, inMark:false, custom:false, ...s
+  })).map(s=>{ if(!s.custom && s.from && !isStdRoute(s)) s.custom=true; return s; }):[];
   return out;
 }
 function summary(r){
@@ -420,9 +429,28 @@ function updateButtons(){
   const saved=!!state.current.id;
   $('#btnDelete').disabled=!saved; $('#btnCopy').disabled=!saved;
 }
+/* 열번 홀짝에 따른 운행 구간 (출발, 도착) */
+const ROUTES = {
+  odd:  [['dongdaemun','seongsuL'], ['seongsuR','seongsuL'], ['seongsuL','dongdaemun']],
+  even: [['dongdaemun','seongsuR'], ['seongsuL','seongsuR'], ['seongsuL','dongdaemun']]
+};
+const ST_NAME = Object.fromEntries(STATIONS.map(([k,l])=>[k,l.replace(' ','')]));
+function parityOf(no){ const m=String(no||'').match(/(\d)\s*$/); return m ? (+m[1]%2 ? 'odd' : 'even') : null; }
+function isStdRoute(s){ const p=parityOf(s.trainNo); return !!p && ROUTES[p].some(([f,t])=>f===s.from && t===s.to); }
+function addMinutes(hm, d){ const v=parseHM(hm); if(v==null||!hm) return ''; const t=(v+d+1440)%1440; return fmtHM(t); }
+/* 앞 구간 도착역으로 다음 구간 출발역이 하나로 정해지면 자동 선택 */
+function guessRoute(idx){
+  const s=state.current.segments[idx], p=parityOf(s.trainNo), prev=state.current.segments[idx-1];
+  if(!p || !prev || !prev.to) return null;
+  const same = k => k===prev.to || (k.startsWith('seongsu') && prev.to.startsWith('seongsu'));
+  const cand=ROUTES[p].filter(([f])=>same(f));
+  return cand.length===1 ? cand[0] : null;
+}
+
 function stationSelect(value, field, idx){
   const s=document.createElement('select'); s.dataset.seg=idx; s.dataset.field=field;
   s.setAttribute('aria-label', field==='from'?'출발 위치':'도착 위치');
+  const o0=document.createElement('option'); o0.value=''; o0.textContent='선택'; s.append(o0);
   for(const [k,l] of STATIONS){ const o=document.createElement('option'); o.value=k; o.textContent=l; if(k===value) o.selected=true; s.append(o); }
   return s;
 }
@@ -431,38 +459,85 @@ function mkInput(value, field, idx, ph, label, attrs={}){
   if(ph) i.placeholder=ph; i.setAttribute('aria-label',label); Object.assign(i,attrs); return i;
 }
 function wrapLabel(text, el){ const l=document.createElement('label'); l.className='f'; l.append(text, el); return l; }
+
+/* 구간 선택 영역 (열번이 바뀔 때 이 부분만 다시 그림 → 입력 중 포커스 유지) */
+function buildRouteArea(s, idx){
+  const box=document.createElement('div'); box.className='routes';
+  const p=parityOf(s.trainNo);
+  if(s.custom){
+    const row=document.createElement('div'); row.className='custom-row';
+    const arrow=document.createElement('span'); arrow.className='arrow'; arrow.textContent='→';
+    const back=document.createElement('button'); back.type='button'; back.className='small linkish'; back.textContent='기본 구간으로';
+    back.addEventListener('click',()=>{ s.custom=false; if(!isStdRoute(s)){ s.from=''; s.to=''; } afterSegChange(idx); });
+    row.append(wrapLabel('출발', stationSelect(s.from,'from',idx)), arrow, wrapLabel('도착', stationSelect(s.to,'to',idx)), back);
+    box.append(row);
+    return box;
+  }
+  if(!p){
+    const h=document.createElement('p'); h.className='hint route-hint'; h.textContent='열번을 입력하면 운행 구간을 고를 수 있습니다.';
+    box.append(h);
+  } else {
+    const grp=document.createElement('div'); grp.className='chips'; grp.setAttribute('role','group');
+    grp.setAttribute('aria-label',`${p==='odd'?'홀수':'짝수'} 열번 운행 구간`);
+    ROUTES[p].forEach(([f,t])=>{
+      const b=document.createElement('button'); b.type='button'; b.className='chip';
+      const on = s.from===f && s.to===t; b.setAttribute('aria-pressed', String(on));
+      b.innerHTML=''; b.append(ST_NAME[f], Object.assign(document.createElement('span'),{className:'chip-arrow',textContent:' → '}), ST_NAME[t]);
+      b.addEventListener('click',()=>{
+        s.from=f; s.to=t; afterSegChange(idx);
+        const dep=document.querySelector(`.seg[data-idx="${idx}"] [data-field=depTime]`);
+        if(dep && !dep.value) dep.focus(); else document.querySelector(`.seg[data-idx="${idx}"] [data-field=arrTime]`)?.focus();
+      });
+      grp.append(b);
+    });
+    box.append(grp);
+    if(!s.from || !s.to){ const w=document.createElement('div'); w.className='warn'; w.textContent='운행 구간을 선택하세요.'; box.append(w); }
+  }
+  const other=document.createElement('button'); other.type='button'; other.className='small linkish'; other.textContent='다른 구간 직접 선택';
+  other.addEventListener('click',()=>{ s.custom=true; afterSegChange(idx); });
+  box.append(other);
+  return box;
+}
+function timeLabel(prefix, key){ return key ? `${ST_NAME[key]} ${prefix}` : `${prefix} 시각`; }
+function refreshSegCard(idx){
+  const card=document.querySelector(`.seg[data-idx="${idx}"]`); if(!card) return;
+  const s=state.current.segments[idx];
+  card.querySelector('.routes').replaceWith(buildRouteArea(s, idx));
+  card.querySelector('.lbl-dep').firstChild.textContent=timeLabel('출발', s.from);
+  card.querySelector('.lbl-arr').firstChild.textContent=timeLabel('도착', s.to);
+  const w=card.querySelector('.same-warn'); if(w) w.hidden = !(s.from && s.from===s.to);
+}
+function afterSegChange(idx){ setDirty(true); refreshSegCard(idx); schedulePreview(); }
+
 function renderSegments(){
   const box=$('#segments'); box.innerHTML='';
   if(!state.current.segments.length){ const p=document.createElement('p'); p.className='hint'; p.textContent='운행 구간이 없습니다.'; box.append(p); }
   state.current.segments.forEach((s,idx)=>{
-    const card=document.createElement('div'); card.className='seg';
+    const card=document.createElement('div'); card.className='seg'; card.dataset.idx=idx;
     const top=document.createElement('div'); top.className='seg-top';
     top.append(
-      wrapLabel('줄', mkInput(s.row,'row',idx,'','줄 번호',{type:'number',min:1,max:MAX_ROW})),
+      wrapLabel('줄', mkInput(s.row,'row',idx,'','줄 번호',{type:'number',min:1,max:MAX_ROW,inputMode:'numeric'})),
       wrapLabel('열번', mkInput(s.trainNo,'trainNo',idx,'예: 2137','열번',{inputMode:'numeric'}))
     );
+    const del=document.createElement('button'); del.type='button'; del.className='small danger seg-del'; del.textContent='삭제';
+    del.setAttribute('aria-label',`${idx+1}번째 구간 삭제`);
+    del.addEventListener('click',()=>{ state.current.segments.splice(idx,1); setDirty(true); renderSegments(); schedulePreview(); });
+    top.append(del);
+
+    const times=document.createElement('div'); times.className='seg-times';
+    const ld=wrapLabel(timeLabel('출발', s.from), mkInput(s.depTime,'depTime',idx,'1052','출발 시각',{inputMode:'numeric'})); ld.classList.add('lbl-dep');
+    const la=wrapLabel(timeLabel('도착', s.to), mkInput(s.arrTime,'arrTime',idx,'1209','도착 시각',{inputMode:'numeric'})); la.classList.add('lbl-arr');
+    times.append(ld, la);
+
     const marks=document.createElement('div'); marks.className='seg-marks';
     for(const [f,t] of [['outMark','출고 ●'],['inMark','입고 ▼']]){
       const l=document.createElement('label'); l.className='chk';
       const c=document.createElement('input'); c.type='checkbox'; c.checked=!!s[f]; c.dataset.seg=idx; c.dataset.field=f;
       l.append(c,t); marks.append(l);
     }
-    top.append(marks);
-    const del=document.createElement('button'); del.type='button'; del.className='small danger seg-del'; del.textContent='삭제';
-    del.setAttribute('aria-label',`${idx+1}번째 구간 삭제`);
-    del.addEventListener('click',()=>{ state.current.segments.splice(idx,1); setDirty(true); renderSegments(); schedulePreview(); });
-    top.append(del);
-    const mid=document.createElement('div'); mid.className='seg-mid';
-    const arrow=document.createElement('span'); arrow.className='arrow'; arrow.textContent='→';
-    mid.append(
-      wrapLabel('출발', stationSelect(s.from,'from',idx)),
-      wrapLabel('출발 시각', mkInput(s.depTime,'depTime',idx,'10:52','출발 시각',{inputMode:'numeric'})),
-      arrow,
-      wrapLabel('도착', stationSelect(s.to,'to',idx)),
-      wrapLabel('도착 시각', mkInput(s.arrTime,'arrTime',idx,'12:09','도착 시각',{inputMode:'numeric'}))
-    );
-    card.append(top,mid);
-    if(s.from===s.to){ const w=document.createElement('div'); w.className='warn'; w.textContent='출발과 도착 위치가 같아 양식에 표시되지 않습니다.'; card.append(w); }
+    const same=document.createElement('div'); same.className='warn same-warn'; same.textContent='출발과 도착 위치가 같아 양식에 표시되지 않습니다.';
+    same.hidden = !(s.from && s.from===s.to);
+    card.append(top, buildRouteArea(s, idx), times, marks, same);
     box.append(card);
   });
 }
@@ -479,18 +554,25 @@ function onEditorInput(e){
   }
   if(el.dataset.path){ setPath(state.current, el.dataset.path, el.value); }
   else if(el.dataset.seg!=null){
-    const s=state.current.segments[+el.dataset.seg]; const f=el.dataset.field;
+    const idx=+el.dataset.seg, s=state.current.segments[idx], f=el.dataset.field;
     if(el.type==='checkbox') s[f]=el.checked;
     else if(f==='row') s[f]=Math.min(MAX_ROW,Math.max(1,parseInt(el.value,10)||1));
     else s[f]=el.value;
-    if(f==='from'||f==='to') { renderSegments(); }
+    if(f==='trainNo' && !s.custom){
+      const before=JSON.stringify([s.from,s.to]);
+      if(s.from && !isStdRoute(s)){ s.from=''; s.to=''; }   // 홀짝이 바뀌어 맞지 않는 구간은 해제
+      if(!s.from){ const g=guessRoute(idx); if(g){ [s.from,s.to]=g; } }
+      if(before!==JSON.stringify([s.from,s.to]) || e.type==='input') refreshSegCard(idx);
+    }
+    if(f==='from'||f==='to') refreshSegCard(idx);
   } else return;
   setDirty(true); schedulePreview();
 }
 function addSegment(){
-  const rows=state.current.segments.map(s=>+s.row||0);
+  const segs=state.current.segments, prev=segs[segs.length-1];
+  const rows=segs.map(s=>+s.row||0);
   const row=Math.min(MAX_ROW,(rows.length?Math.max(...rows):0)+1);
-  state.current.segments.push({row, trainNo:'', from:'seongsuL', depTime:'', to:'dongdaemun', arrTime:'', outMark:false, inMark:false});
+  segs.push({row, trainNo:'', from:'', depTime: prev ? addMinutes(prev.arrTime,1) : '', to:'', arrTime:'', outMark:false, inMark:false, custom:false});
   setDirty(true); renderSegments(); schedulePreview();
   const inputs=document.querySelectorAll('#segments input[data-field=trainNo]'); inputs[inputs.length-1]?.focus();
 }
