@@ -613,8 +613,9 @@ async function del(){
 const PAGE={w:1240,h:1754};
 const SERIF='"Batang","바탕","BatangChe","AppleMyungjo","Noto Serif KR","Nanum Myeongjo",serif';
 const SANS='"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-const G={L:84,R:1141,C1:243,C2:530,C3:853,LB:152,crewTop:440,crewMid:510,runTop:582,
-  statTop:618,vehTop:976,accTop:1212,eduTop:1448,bottom:1676,rowY0:676,rowGap:36};
+const TOP_SHIFT=160; // 제목·결재란·날짜를 위로 올린 양 (그만큼 운전상황 칸이 커짐)
+const G={L:84,R:1141,C1:243,C2:530,C3:853,LB:152,crewTop:280,crewMid:350,runTop:422,
+  statTop:458,vehTop:976,accTop:1212,eduTop:1448,bottom:1676,rowY0:516,rowGap:54};
 
 function setFont(ctx,size,weight='normal',fam=SERIF){ ctx.font=`${weight} ${size}px ${fam}`; }
 function txt(ctx,s,x,y,size,align='left',opt={}){
@@ -659,6 +660,7 @@ function drawReport(ctx,r){
 
   // 제목
   const title='운 전 개 황 보 고';
+  ctx.save(); ctx.translate(0,-TOP_SHIFT);
   const tw=txt(ctx,title,575,268,40,'center',{weight:'bold'});
   line(ctx,575-tw/2-6,282,575+tw/2+6,282,2.2); line(ctx,575-tw/2-6,287,575+tw/2+6,287,1);
 
@@ -672,6 +674,7 @@ function drawReport(ctx,r){
   const [yy,mm,dd]=(r.date||'').split('-');
   txt(ctx,`${yy||''}년`,105,402,26); txt(ctx,`${mm||''}월`,232,402,26); txt(ctx,`${dd||''}일`,342,402,26);
   txt(ctx,'제',470,402,26); txt(ctx,r.dia,548,402,26,'center',{maxX:600}); txt(ctx,'다이아',606,402,26);
+  ctx.restore();
 
   // 표 테두리 및 구분선
   ctx.lineWidth=2; ctx.strokeRect(G.L,G.crewTop,G.R-G.L,G.bottom-G.crewTop);
@@ -681,13 +684,13 @@ function drawReport(ctx,r){
   line(ctx,G.C3,G.crewTop,G.C3,G.bottom); line(ctx,G.LB,G.runTop,G.LB,G.bottom);
 
   // 승무원
-  txt(ctx,'승무원',(G.L+G.C1)/2,503,22,'center'); txt(ctx,'성    명',(G.L+G.C1)/2,533,22,'center');
+  txt(ctx,'승무원',(G.L+G.C1)/2,G.crewTop+63,22,'center'); txt(ctx,'성    명',(G.L+G.C1)/2,G.crewTop+93,22,'center');
   const crewCols=[[G.C1,G.C2,'기    관    사',r.crew.driver],[G.C2,G.C3,'차          장',r.crew.conductor],[G.C3,G.R,'수          습',r.crew.trainee]];
-  for(const [a,b,h,name] of crewCols){ txt(ctx,h,(a+b)/2,484,22,'center'); txt(ctx,name,(a+b)/2,558,30,'center',{minX:a+6,maxX:b-6}); }
+  for(const [a,b,h,name] of crewCols){ txt(ctx,h,(a+b)/2,G.crewTop+44,22,'center'); txt(ctx,name,(a+b)/2,G.crewTop+118,30,'center',{minX:a+6,maxX:b-6}); }
 
   // 운전상황
   vlabel(ctx,'운전상황',(G.L+G.LB)/2,G.runTop+20,G.vehTop-20,20);
-  for(const [k,l] of HEADER_LABELS) txt(ctx,l,ANCHOR[k],612,18,'center');
+  for(const [k,l] of HEADER_LABELS) txt(ctx,l,ANCHOR[k],G.runTop+30,18,'center');
   const tMin=G.LB+4, tMax=G.C3-4;
   for(const s of r.segments){
     const x1=ANCHOR[s.from], x2=ANCHOR[s.to];
