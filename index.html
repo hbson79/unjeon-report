@@ -431,7 +431,7 @@ function updateButtons(){
 }
 /* 열번 홀짝에 따른 운행 구간 (출발, 도착) */
 const ROUTES = {
-  odd:  [['dongdaemun','seongsuL'], ['seongsuR','seongsuL'], ['seongsuL','dongdaemun']],
+  odd:  [['dongdaemun','seongsuL'], ['seongsuR','seongsuL'], ['seongsuR','dongdaemun']],
   even: [['dongdaemun','seongsuR'], ['seongsuL','seongsuR'], ['seongsuL','dongdaemun']]
 };
 const ST_NAME = Object.fromEntries(STATIONS.map(([k,l])=>[k,l.replace(' ','')]));

@@ -1,5 +1,5 @@
 /* 운전개황보고 서비스워커: 한 번 접속하면 오프라인에서도 열리도록 앱 파일을 캐시 */
-const CACHE = 'unjeon-report-v2';
+const CACHE = 'unjeon-report-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
