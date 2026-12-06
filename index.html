@@ -305,7 +305,7 @@ function normalize(r){
   out.vehicle.cars=cars;
   out.accident={...b.accident, ...(r.accident||{})};
   out.segments=Array.isArray(r.segments)?r.segments.map(s=>({
-    row:1, trainNo:'', from:'', depTime:'', to:'', arrTime:'', outMark:false, inMark:false, custom:false, ...s
+    row:1, trainNo:'', from:'', depTime:'', to:'', arrTime:'', outMark:false, inMark:false, ride:false, custom:false, ...s
   })).map(s=>{ if(!s.custom && s.from && !isStdRoute(s)) s.custom=true; return s; }):[];
   return out;
 }
@@ -530,7 +530,7 @@ function renderSegments(){
     times.append(ld, la);
 
     const marks=document.createElement('div'); marks.className='seg-marks';
-    for(const [f,t] of [['outMark','출고 ●'],['inMark','입고 ▼']]){
+    for(const [f,t] of [['ride','편승 ='],['outMark','출고 ●'],['inMark','입고 ▼']]){
       const l=document.createElement('label'); l.className='chk';
       const c=document.createElement('input'); c.type='checkbox'; c.checked=!!s[f]; c.dataset.seg=idx; c.dataset.field=f;
       l.append(c,t); marks.append(l);
@@ -572,7 +572,7 @@ function addSegment(){
   const segs=state.current.segments, prev=segs[segs.length-1];
   const rows=segs.map(s=>+s.row||0);
   const row=Math.min(MAX_ROW,(rows.length?Math.max(...rows):0)+1);
-  segs.push({row, trainNo:'', from:'', depTime: prev ? addMinutes(prev.arrTime,1) : '', to:'', arrTime:'', outMark:false, inMark:false, custom:false});
+  segs.push({row, trainNo:'', from:'', depTime: prev ? addMinutes(prev.arrTime,1) : '', to:'', arrTime:'', outMark:false, inMark:false, ride:false, custom:false});
   setDirty(true); renderSegments(); schedulePreview();
   const inputs=document.querySelectorAll('#segments input[data-field=trainNo]'); inputs[inputs.length-1]?.focus();
 }
@@ -697,8 +697,9 @@ function drawReport(ctx,r){
     if(x1==null||x2==null||x1===x2) continue;
     const row=Math.min(MAX_ROW,Math.max(1,+s.row||1)); const y=G.rowY0+(row-1)*G.rowGap;
     const left=Math.min(x1,x2), right=Math.max(x1,x2), depLeft=x1<x2;
-    line(ctx,left,y,right,y,1.8);
-    txt(ctx,s.trainNo,(left+right)/2,y-6,22,'center');
+    if(s.ride){ line(ctx,left,y-3,right,y-3,1.5); line(ctx,left,y+3,right,y+3,1.5); } // 편승: 두 줄(=)
+    else line(ctx,left,y,right,y,1.8);
+    txt(ctx,s.trainNo,(left+right)/2,s.ride?y-9:y-6,22,'center');
     const lt=depLeft?s.depTime:s.arrTime, rt=depLeft?s.arrTime:s.depTime;
     const lm=depLeft?s.outMark:s.inMark, rm=depLeft?s.inMark:s.outMark;
     txt(ctx,lt,left-7,lm?y-8:y+6,18,'right',{minX:tMin,maxX:tMax});
