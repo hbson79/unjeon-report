@@ -700,14 +700,18 @@ function drawReport(ctx,r){
     const lm=depLeft?s.outMark:s.inMark, rm=depLeft?s.inMark:s.outMark;
     txt(ctx,lt,left-7,lm?y-8:y+6,18,'right',{minX:tMin,maxX:tMax});
     txt(ctx,rt,right+7,rm?y-8:y+6,18,'left',{minX:tMin,maxX:tMax});
-    if(s.outMark){ // 출고: ● 에서 꺾여 내려와 출발점으로
-      const ex=depLeft?left:right, o=depLeft?-1:1, dx=ex+o*95;
-      line(ctx,ex,y,dx,y,1.8); line(ctx,dx,y,dx,y-34,1.8);
+    /* 출고·입고 표시는 해당 쪽 '기지' 열 아래에 세로로 그림.
+       출발/도착이 이미 기지면 가로 연장 없이 기지 위치에서 바로 꺾임 */
+    if(s.outMark){ // 출고: ● 에서 내려와 출발점으로
+      const ex=depLeft?left:right, dx=depLeft?ANCHOR.baseL:ANCHOR.baseR;
+      if(dx!==ex) line(ctx,ex,y,dx,y,1.8);
+      line(ctx,dx,y,dx,y-34,1.8);
       ctx.beginPath(); ctx.arc(dx,y-34,8,0,Math.PI*2); ctx.fill();
     }
     if(s.inMark){ // 입고: 도착점에서 꺾여 ▼
-      const ex=depLeft?right:left, o=depLeft?1:-1, dx=ex+o*95;
-      line(ctx,ex,y,dx,y,1.8); line(ctx,dx,y,dx,y+28,1.8);
+      const ex=depLeft?right:left, dx=depLeft?ANCHOR.baseR:ANCHOR.baseL;
+      if(dx!==ex) line(ctx,ex,y,dx,y,1.8);
+      line(ctx,dx,y,dx,y+28,1.8);
       ctx.beginPath(); ctx.moveTo(dx-10,y+26); ctx.lineTo(dx+10,y+26); ctx.lineTo(dx,y+44); ctx.closePath(); ctx.fill();
     }
   }
